@@ -26,6 +26,10 @@
   let cloudSpot, lift, buttonRain;
   let touchedAt=-10, spiritSeen=false;
   const Y=394;
+  const flowerSpots=[];
+  function announceSelection(){
+    flowerSpots.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===selected)));
+  }
   const positions=[[77,Y],[200,Y],[323,Y]];
   const clamp=art.clamp, smooth=art.smooth;
   function words(title,hint){
@@ -75,7 +79,7 @@
   button('推开窗',reveal);
   function target(i){
     if(page!=='garden')return;
-    selected=i;goal=blossoms[i].x;audio.unlock();audio.cue(62+i*3);
+    selected=i;announceSelection();goal=blossoms[i].x;audio.unlock();audio.cue(62+i*3);
     stopRain();updateGuide(true);
   }
   function sunshine(){
@@ -90,7 +94,18 @@
   function garden(returning){
     setPage('garden','窗台 · 三盆花','balcony');
     if(returning)goal=blossoms[selected].x;
-    blossoms.forEach((flower,i)=>spot('照顾'+flower.name,flower.x-53,287,106,161,()=>target(i)));
+    flowerSpots.length=0;
+    blossoms.forEach((flower,i)=>{
+      const pot=spot('照顾'+flower.name,flower.x-53,287,106,161,()=>target(i));
+      pot.addEventListener('keydown',event=>{
+        if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+        event.preventDefault();
+        const next=(i+(event.key==='ArrowLeft'?-1:1)+blossoms.length)%blossoms.length;
+        target(next);flowerSpots[next].focus();
+      });
+      flowerSpots.push(pot);
+    });
+    announceSelection();
     cloudSpot=spot('拖云选花，或按住下雨',cloud-83,115,166,100,e=>{if(e.detail===0)startRain();});
     let pointer;
     gesture(cloudSpot,p=>{
@@ -104,7 +119,7 @@
       if(pointer&&!pointer.drag&&time-pointer.at<.27)startRain();
       else if(pointer&&pointer.drag){
         const closest=blossoms.reduce((a,b)=>Math.abs(a.x-cloud)<Math.abs(b.x-cloud)?a:b);
-        if(Math.abs(closest.x-cloud)<29){selected=blossoms.indexOf(closest);goal=closest.x;}
+        if(Math.abs(closest.x-cloud)<29){selected=blossoms.indexOf(closest);announceSelection();goal=closest.x;}
         audio.cue(66,'felt');
       }
       pointer=null;lift=null;rainHeld=false;updateGuide(true);
@@ -123,7 +138,7 @@
     const plant=plants[selected], flower=blossoms[selected], under=Math.abs(flower.x-cloud)<68;
     if(buttonRain){buttonRain.hidden=plant.growth>=1;id('pick').hidden=plant.growth<1;}
     let key,hint;
-    if(plant.growth>=1){key='open';hint='它开了。碰一碰花盆，再把花捧到手心。';}
+    if(plant.growth>=1){key='open';hint='花开了。点「捧起这朵花」，看看花心里藏着谁。';}
     else if(plant.wet>1.04||plant.wilt>.35){key='wilt';hint='叶子有些低了。把云移开，晒一会儿，它会抬起头。';}
     else if(plant.wet<.19){key='dry';hint='把云拉到这盆上方，按住下雨。也可以轻点花盆选中它。';}
     else if(under){key='shade';hint='土湿了。把云拉开，让阳光照到叶子上。';}
@@ -216,7 +231,7 @@
   }
   function letter(){
     const flower=blossoms[chosen];setPage('letter',flower.name+' · 写给窗边的你','sky');
-    id('words').classList.add('letter');letterComplete=false;
+    id('words').classList.add('letter');id('words').scrollTop=0;letterComplete=false;
     const extra=plants[chosen].recovered?'我低着头的时候，先看见你的手把云拉开，后来才看见太阳。\n\n':'';
     words(flower.title,extra+flower.first);
     button('读完这封信',showLast);button('回窗台',back,true);
@@ -231,10 +246,15 @@
   function finishLetter(){
     if(letterComplete)return;
     letterComplete=true;
-    id('hint').textContent=blossoms[chosen].last;
+    id('hint').textContent=blossoms[chosen].last;id('words').scrollTop=0;
     id('actions').textContent='';
     button('重看花瓣飞行',()=>{audio.unlock();fly();},true);
     button('回窗台',back);
+    const credit=document.createElement('a');
+    credit.href='https://github.com/w7jzgwsmz2-dot';
+    credit.textContent='大Z 的作品集 ↗';
+    credit.target='_blank';credit.rel='noopener noreferrer';
+    id('actions').appendChild(credit);
   }
   function back(){
     audio.stop();plants[chosen]=newPlant();selected=chosen;garden(true);

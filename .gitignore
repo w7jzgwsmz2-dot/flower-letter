@@ -6,3 +6,16 @@ Thumbs.db
 .env.*
 node_modules/
 __pycache__/
+
+# Keep source artwork and local production bundles separate.
+/assets/source/
+/source/
+/work/
+/private/
+*.psd
+*.ai
+*.psb
+*.aep
+*.mov
+*.key
+*.pem
